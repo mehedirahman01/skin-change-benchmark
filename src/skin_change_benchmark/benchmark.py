@@ -66,8 +66,8 @@ def _score(ref: np.ndarray, cur: np.ndarray, box: tuple[int, int, int, int]) -> 
     ref_ring = cv2.cvtColor(ref, cv2.COLOR_RGB2GRAY)[ring.astype(bool)].astype(float); cur_ring = cv2.cvtColor(aligned, cv2.COLOR_RGB2GRAY)[ring.astype(bool)].astype(float)
     return float(abs((ref_ring.mean()-refmark.mean()) - (cur_ring.mean()-mark.mean()))), True
 
-def generate(root: Path, n_patches: int = 30) -> dict[str, Any]:
-    rng = np.random.default_rng(SEED); root = root.resolve(); imgdir = root / "images"; imgdir.mkdir(parents=True, exist_ok=True)
+def generate(root: Path, n_patches: int = 30, seed: int = SEED) -> dict[str, Any]:
+    rng = np.random.default_rng(seed); root = root.resolve(); imgdir = root / "images"; imgdir.mkdir(parents=True, exist_ok=True)
     patches=[]; pairs=[]
     for i in range(n_patches):
         split = "train" if i < n_patches*.6 else "validation" if i < n_patches*.8 else "test"; pid=f"patch-{i:04d}"
@@ -79,7 +79,7 @@ def generate(root: Path, n_patches: int = 30) -> dict[str, Any]:
                 cur = _mark_adjust(base, box, adj); transformed, detail = _condition(cur, t, np.random.default_rng(cond_seed))
                 pair_id=f"pair-{i:04d}-{t}-{label}"; p=imgdir/f"{pair_id}.png"; cv2.imwrite(str(p), cv2.cvtColor(transformed, cv2.COLOR_RGB2BGR))
                 pairs.append({"pair_id":pair_id,"patch_id":pid,"reference_image":str(base_path.relative_to(root)),"current_image":str(p.relative_to(root)),"transform":t,"transform_detail":detail,"label":label,"split":split,"condition_seed":cond_seed,"mark_x0":box[0],"mark_y0":box[1],"mark_x1":box[2],"mark_y1":box[3]})
-    _write_rows(root/"manifests"/"patches.parquet", patches); _write_rows(root/"manifests"/"pairs.parquet", pairs); return {"root":str(root),"patches":len(patches),"pairs":len(pairs),"seed":SEED}
+    _write_rows(root/"manifests"/"patches.parquet", patches); _write_rows(root/"manifests"/"pairs.parquet", pairs); return {"root":str(root),"patches":len(patches),"pairs":len(pairs),"seed":seed}
 
 def run_benchmark(root: Path) -> dict[str, Any]:
     root=root.resolve(); pairs=pq.read_table(root/"manifests"/"pairs.parquet").to_pylist(); rows=[]

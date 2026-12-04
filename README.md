@@ -1,6 +1,6 @@
 # Skin Change Benchmark
 
-This first milestone is a small, CPU-friendly, reproducible benchmark for a future skincare tracker. It generates synthetic 64×64 RGB skin-like patches, creates paired reference/current images, writes Parquet manifests, checks them with DuckDB, and evaluates two baselines: raw pixel difference and an estimated-alignment contrast score. No downloads, accounts, API keys, or GPU are needed.
+This project is a CPU-friendly, reproducible benchmark for a future skincare tracker. It generates synthetic 64×64 RGB skin-like patches, creates paired reference/current images, writes Parquet manifests, checks them with DuckDB, and evaluates raw pixel difference, the original grayscale contrast score, and a lighting-aware RGB-relative contrast hypothesis. No downloads, accounts, API keys, or GPU are needed.
 
 ## Setup and one-command run
 
@@ -8,7 +8,7 @@ This first milestone is a small, CPU-friendly, reproducible benchmark for a futu
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-PYTHONPATH=src python -m skin_change_benchmark.cli
+PYTHONPATH=src python -m skin_change_benchmark.cli --mode research --output data/research_current --fresh-output data/research_fresh --patches 30
 pytest
 ```
 
@@ -18,7 +18,15 @@ The command writes ignored artifacts under `data/generated/`: `images/`, `manife
 
 `false_change_rate` is the share of no-change test pairs incorrectly called changed. `detection_rate` is the share of simulated-change pairs detected. `scoreable` is the share for which estimated alignment returned a usable score. Thresholds are selected on validation only; the reported test numbers are held out. The transform breakdown helps show whether lighting or 2-D geometry is driving failures. `example_failures.parquet` contains test mistakes to inspect.
 
-The known synthetic mark box is used to isolate the comparison problem. The baseline still estimates alignment with OpenCV ECC; the known transform is not used for scoring. A transformed 2-D image is labeled as a simulation: it does not reproduce occlusion or all effects of a real viewpoint change.
+The known synthetic mark box is used to isolate the comparison problem. The baseline still estimates alignment with OpenCV ECC; the known transform is not used for scoring. The original score is the absolute change in grayscale mark-vs-ring contrast. The alternative computes per-channel `(nearby_skin - mark) / nearby_skin` and compares that vector between images, so uniform channel-wise brightness changes should cancel when the ring and mark share illumination. A shadow crossing the mark violates that assumption: the ring may be lit differently from the mark, so normalization can hide a real change or create a false one.
+
+## Research milestone: lighting-aware comparison
+
+The reproducible command above runs two experiments and then evaluates a fresh synthetic set generated from new base patches. Experiment A keeps the raw-pixel and original contrast scores and compares their legacy validation-median thresholds with thresholds selected to target at most 10% validation false alerts. Experiment B adds the lighting-aware RGB-relative score. All thresholds are selected on the current validation split and frozen before the fresh test split is scored. See `data/research_current/results/research_report.json` and `comparison_table.parquet` for overall, shared-scoreable, and per-transform results; `research_failures.parquet` contains failure examples.
+
+The threshold/score design is an explicit hypothesis informed by the benchmark's existing failures: local normalization should help exposure and color casts, but is not expected to solve directional or crossing shadows. The synthetic generator and ECC alignment are project hypotheses, not claims sourced from a paper. DPR is the planned source for broader synthetic relighting, and BecomingLit is the planned real-lighting/viewpoint test; neither is ingested in this milestone.
+
+See [`RESEARCH_NOTE.md`](RESEARCH_NOTE.md) for the comparison table, threshold rationale, fresh-set result, and one inspected failure.
 
 This benchmark measures controlled simulations only. It does not establish accuracy on real skin changes.
 

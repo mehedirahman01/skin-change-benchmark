@@ -1,0 +1,43 @@
+# Research note: lighting-aware comparison
+
+## Question and evidence
+
+The development evidence is the original 30-patch benchmark and its reviewed failures. The existing aligned grayscale contrast score produced a 54.8% false-change rate and 84.8% detection rate on its held-out synthetic test, with 88.9% score coverage. The raw-pixel score produced a 41.7% false-change rate and 50.0% detection rate. These numbers motivated testing decision thresholds separately from score design.
+
+The current grayscale score is an existing-project baseline: after OpenCV ECC affine alignment, it computes the absolute change in grayscale mark-vs-nearby-ring contrast. The alternative is our own hypothesis, not a trained model or a claim from a paper: compare `(nearby_skin - mark) / nearby_skin` per RGB channel, then average the absolute change across channels. The intended assumption is that mark and ring share approximately uniform multiplicative, channel-wise illumination. A shadow crossing the mark violates that assumption because nearby skin may not receive the same light as the mark.
+
+Thresholds are selected from the current validation split only. The `legacy_median_no_change` variant preserves the old threshold rule. The `validation_target_10pct` variant selects the threshold with the highest validation detection rate at no more than 10% validation false alerts. The fresh set uses a new base-patch seed and frozen thresholds.
+
+## Reproducible command
+
+```bash
+PYTHONPATH=src .venv/bin/python -m skin_change_benchmark.cli \
+  --mode research \
+  --output data/research_current \
+  --fresh-output data/research_fresh \
+  --patches 30
+```
+
+The generated comparison table is `data/research_current/results/comparison_table.parquet`; the complete report is `data/research_current/results/research_report.json`.
+
+## Fresh synthetic test: selected thresholds
+
+Metrics below use all 72 fresh test pairs. `coverage` is scoreable pairs divided by all pairs. False alerts and detection are calculated among scoreable pairs. The shared-scoreable subset has 61 pairs for the two aligned methods; its rates are shown in parentheses.
+
+| method | validation threshold | false-change rate | detection rate | coverage | abstentions |
+|---|---:|---:|---:|---:|---:|
+| raw pixel | 19.9805 | 5.6% (6.5%) | 5.6% (6.7%) | 100.0% | 0 |
+| original grayscale contrast | 10.5432 | 3.2% (3.2%) | 20.0% (20.0%) | 84.7% | 11 |
+| lighting-aware RGB-relative | 0.0690 | 3.2% (3.2%) | **33.3% (33.3%)** | 84.7% | 11 |
+
+At the comparable 3.2% fresh false-alert rate, the alternative improved detection by 13.3 percentage points over the tuned original contrast score, with no coverage change. It did not improve coverage or reduce false alerts. This is a positive result only for this controlled synthetic setting.
+
+By transform for the selected thresholds, original contrast versus lighting-aware detection was: exposure 33.3% vs 50.0%, warm cast 16.7% vs 66.7%, cool cast 16.7% vs 16.7%, directional shadow 0% vs 0%, shadow crossing 100% vs 100% among the 25% scoreable pairs, and geometry 0% vs 0%. Both aligned methods had 0% false alerts on every transform except shadow crossing, where both had 100% false alerts among scoreable pairs.
+
+## Failure example
+
+`data/research_current/results/research_failures.parquet` includes `pair-0029-shadow_crossing-0`, a true no-change pair. The diagonal shadow crosses the mark; the lighting-aware score is `0.1083`, above its frozen threshold `0.0690`, so it predicts a change. This is the expected failure mode for the local-ring illumination assumption.
+
+## Scope and next data
+
+The result is synthetic only: all images are controlled simulations, not real skin photographs, and it does not establish accuracy on real skin change. DPR is a future source of synthetic relighting data: <https://zhhoper.github.io/version_0/dpr.html>. BecomingLit is a future test on real lighting and camera viewpoints: <https://github.com/jonathsch/becominglit-dataset>. Ingestion of both remains deferred.
