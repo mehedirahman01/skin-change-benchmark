@@ -3,3 +3,4 @@ opencv-python-headless>=4.8
 duckdb>=1.0
 pyarrow>=14
 pytest>=7
+mediapipe>=1.3

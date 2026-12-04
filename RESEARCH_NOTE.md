@@ -103,3 +103,87 @@ For a descriptive comparison, the 672 valid pairs were split at the median post-
 Answer: yes, apparent-change flags occurred more often in the lower-overlap group for both methods. The association was stronger for grayscale contrast in relative terms, while RGB-relative contrast had higher flag rates in both groups. This does not show that poor alignment caused the flags: subjects contribute multiple pairs, lighting can affect both overlap and scores, and the split is descriptive only. By lighting pair, the diagnostic is in `data/muct_eval/muct_diagnostic_report.json`; all eight groups met the minimum size of five pairs.
 
 Aggregate outputs are `muct_diagnostic_scores.parquet`, `muct_diagnostic_report.json`, and `muct_diagnostic_checks.json`. Photos, landmarks, and generated artifacts remain local and ignored.
+
+## Landmark-similarity alignment comparison
+
+The exact comparison command is:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m skin_change_benchmark.cli \
+  --mode muct-comparison \
+  --muct-root data/muct_raw \
+  --synthetic-report data/research_current/results/research_report.json \
+  --output data/muct_eval
+```
+
+The ECC method is the existing baseline. The new method fits one `estimateAffinePartial2D` similarity transform from current to reference using fixed landmark indices `(0, 4, 8, 12, 16, 21, 26, 27, 30, 33, 36, 45)`: five jawline anchors, two brow anchors, three nose anchors, and two outer-eye corners. These were chosen as face-geometry anchors before looking at results and are outside the cheek polygon `(39, 41, 48, 59)` and its nearby ring. The reference mask is unchanged; the current cheek/ring masks and a source-validity mask are warped with nearest-neighbor interpolation. Pixels mapped outside the current crop are excluded from scoring for both methods. No threshold or score formula changed.
+
+| method | scoreable / all | abstentions | mean cheek IoU | mean ring IoU | grayscale flags | RGB-relative flags |
+|---|---:|---:|---:|---:|---:|---:|
+| ECC | 672 / 674 | 2 | 0.5537 | 0.6620 | 124 | 289 |
+| landmark similarity | 672 / 674 | 2 | 0.6162 | 0.7151 | 112 | 279 |
+
+Both methods were scoreable on the same 672 pairs, so the shared-scoreable counts are identical to the all-input counts above. Landmark similarity improved cheek overlap on 423 pairs, worsened it on 203, and left it unchanged on 46. For ring overlap, it improved 444 pairs, worsened 209, and left 19 unchanged. The two abstentions remained explicit and unchanged.
+
+By lighting pair, the grayscale/RGB flag counts were: `q-r` ECC 11/32 versus similarity 9/26; `q-s` 14/34 versus 14/34; `r-s` 14/15 versus 15/19; `t-u` 22/47 versus 15/42; `t-v` 41/66 versus 38/69; `u-v` 20/49 versus 17/46; `w-x` 1/33 versus 3/31; and `y-z` 1/13 versus 1/12. These are apparent changes under different capture conditions, not false-positive rates: MUCT has no verified genuine skin-change labels, and subjects repeat across pairs. The higher IoU and lower aggregate flag counts are descriptive evidence that landmark similarity may help this comparison, not proof that it causes fewer erroneous alerts.
+
+The comparison artifacts are `muct_alignment_comparison_scores.parquet`, `muct_alignment_comparison_report.json`, and `muct_alignment_comparison_checks.json`. Photos, landmarks, and all generated artifacts remain local and ignored.
+
+## Spot-level alignment experiment
+
+This is a synthetic geometry experiment, not a MUCT spot-accuracy evaluation. MUCT supplies face geometry but no verified spot labels. The question is whether a local landmark map can locate a small spot more accurately than the existing whole-face landmark similarity transform.
+
+Reproduce it with:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m skin_change_benchmark.cli \
+  --mode spot \
+  --muct-root data/muct_raw \
+  --output data/spot_eval
+```
+
+The baseline keeps the existing whole-face similarity transform and anchor IDs `(0, 4, 8, 12, 16, 21, 26, 27, 30, 33, 36, 45)`. The local method uses the fixed cheek triangle `(39, 48, 59)`, selected from the existing cheek geometry before evaluating results. For each reference spot, it stores barycentric coordinates relative to those three vertices and reconstructs the point from the same IDs in the transformed image. A triangle is rejected if landmarks are missing, degenerate, flipped, or produce an out-of-image prediction. The synthetic spot is not passed to either transform fit.
+
+The base geometry is the first sorted row in local `muct76-opencv.csv`. Three fixed interior barycentric positions are evaluated under 24 examples each of global shift, global rotation/scale, and a smooth nonlinear local displacement field. Targets are generated directly by those independently defined transformations, rather than by the local method. Spot radius is fixed at 4 pixels, so relative errors are error/radius.
+
+Observed results (72 examples per method; all predictions, no abstentions):
+
+| transform | whole-face median / p90 px | local median / p90 px | whole-face median / p90 radius | local median / p90 radius |
+|---|---:|---:|---:|---:|
+| global shift | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 |
+| global rotation + scale | 0.00003 / 0.00006 | 0.00003 / 0.00003 | 0.000008 / 0.000015 | 0.000008 / 0.000008 |
+| smooth local distortion | 18.314 / 19.337 | **1.234 / 1.501** | 4.579 / 4.834 | **0.308 / 0.375** |
+
+The local method therefore adds no benefit on the global controls, where both methods recover the exact similarity transform, but substantially reduces spot-position error under this particular smooth local distortion. This supports the narrower hypothesis that local mapping can help when motion is nonlinear within the face; it does not establish performance on real photographs, real spots, occlusion, or genuine skin change. The distortion field and triangle are our controlled hypotheses, not learned estimates. Results are in `data/spot_eval/spot_report.json` and row-level values in `spot_scores.parquet`; these generated artifacts and MUCT files remain local and ignored.
+
+## MediaPipe spot tracking on real MUCT photos
+
+This follow-up uses real MUCT camera-A face photographs but simulated spots and simulated capture changes. It tests whether automatic landmark detection changes the spot-localization result; it is not a longitudinal or real-skin-change evaluation. One image was selected per subject using the fixed rule “first 30 sorted camera-A q-lighting, no-glasses files, one per subject.” A fixed seed (`20261205`) perturbs the spot’s fixed interior barycentric weights slightly per subject. The spot is a 5-pixel dark disk placed using the reference-image landmarks. The known target is generated directly from the applied image transformation and is never supplied to either alignment method.
+
+MediaPipe Face Landmarker was run locally on both the reference and transformed images. The fixed local triangle was `(234, 61, 132)`, chosen before evaluation as a broad image-left cheek triangle. The fixed whole-face anchors were `(10, 54, 93, 127, 132, 234, 263, 323, 356, 454)`, selected before evaluation to span non-cheek face geometry. Both methods received the same detected landmark arrays and only the reference spot position. Conditions were lighting only, global shift, global rotation/scale, smooth local distortion, lighting plus global shift, and lighting plus smooth local distortion. Lighting changes preserve the underlying spot appearance; geometric cases transform the image containing the spot.
+
+The reproducible command is:
+
+```bash
+mkdir -p data/models && curl -L --fail \
+  https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task \
+  -o data/models/face_landmarker.task && \
+PYTHONPATH=src .venv/bin/python -m skin_change_benchmark.cli \
+  --mode real-spot \
+  --muct-root data/muct_raw \
+  --face-landmarker-model data/models/face_landmarker.task \
+  --output data/real_spot_eval
+```
+
+Observed results (30 subjects per condition; all 30 cases were shared-scoreable for both methods):
+
+| condition | whole-face median / p90 px | local median / p90 px | whole-face / local p90 spot radii |
+|---|---:|---:|---:|
+| lighting only | 0.498 / 1.019 | **0.450 / 0.882** | 0.204 / **0.176** |
+| global shift | 0.591 / **0.898** | 0.528 / 1.087 | **0.180** / 0.217 |
+| global rotation + scale | 0.670 / 1.311 | **0.568 / 1.200** | 0.262 / **0.240** |
+| smooth local distortion | 2.954 / 3.716 | **0.911 / 1.551** | 0.743 / **0.310** |
+| lighting + global shift | 0.621 / **1.130** | 0.648 / 1.155 | **0.226** / 0.231 |
+| lighting + smooth distortion | 3.063 / 3.627 | **0.997 / 1.599** | 0.725 / **0.320** |
+
+There were zero face-detection failures and zero mapping abstentions in this run; coverage was 30/30 for every method and condition. Local mapping clearly helped in both smooth-distortion conditions and was slightly better by median error in several global controls, but whole-face had marginally better p90 error for global shift and lighting plus global shift. These are descriptive results on real face photos with simulated spots and capture changes. They support testing local mapping under nonlinear motion, but do not claim real longitudinal accuracy, real spot-tracking accuracy, or detection of genuine skin changes. Aggregate output is `data/real_spot_eval/real_spot_report.json` and row-level output is `real_spot_scores.parquet`; the model, photos, landmarks, and generated outputs remain local and ignored.

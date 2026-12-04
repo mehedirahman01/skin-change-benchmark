@@ -9,6 +9,12 @@ dist/
 .DS_Store
 ._*
 data/generated*/
+data/research*/
+data/muct*/
+data/spot*/
+data/real_spot*/
+data/reproduced*/
+data/models/
 data/*.duckdb
 data/*.db
 .cache/

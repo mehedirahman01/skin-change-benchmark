@@ -30,7 +30,11 @@ See [`RESEARCH_NOTE.md`](RESEARCH_NOTE.md) for the comparison table, threshold r
 
 The MUCT cheek-alignment diagnostic is run with `--mode muct-diagnostic` using the same MUCT and synthetic-report arguments. It reports pre/post cheek and ring IoU plus descriptive flag rates by overlap group without changing the existing scores, frozen thresholds, or abstentions.
 
+The landmark-alignment comparison is run with `--mode muct-comparison`; it compares the existing ECC path with a fixed-anchor similarity transform while keeping the same cheek/ring masks, formulas, and frozen thresholds. See `RESEARCH_NOTE.md` for the anchors, source-validity masking, aggregate results, and lighting-pair breakdown.
+
 ## MUCT real-photograph transfer test
+
+The spot-level benchmark uses `--mode spot` for synthetic geometry and `--mode real-spot` for real MUCT camera-A photos with simulated spots and capture changes. The real-photo mode requires the local MediaPipe Face Landmarker model; see `RESEARCH_NOTE.md` for the exact command and interpretation. Neither mode establishes real longitudinal skin-change accuracy.
 
 The next exploratory milestone uses only the official MUCT camera-A photo and landmark archives. MUCT camera A is frontal; filename parsing pairs the same subject and glasses status across every unordered pair of available lighting IDs. The landmark loader uses `muct76-opencv.csv` to crop and normalize each face, then applies the same OpenCV ECC alignment and both score formulas to a shared representative inner-cheek region. Run it with the command in `RESEARCH_NOTE.md` after downloading the two requested archives into `data/muct_raw/`.
 
