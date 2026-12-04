@@ -16,7 +16,7 @@ FRESH_SEED = 20261205
 TARGET_FALSE_ALERT_RATE = 0.10
 
 
-def _align(ref: np.ndarray, cur: np.ndarray) -> tuple[np.ndarray | None, bool]:
+def _estimate_alignment(ref: np.ndarray, cur: np.ndarray) -> tuple[np.ndarray | None, bool]:
     g0 = cv2.cvtColor(ref, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
     g1 = cv2.cvtColor(cur, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
     warp = np.eye(2, 3, dtype=np.float32)
@@ -25,14 +25,25 @@ def _align(ref: np.ndarray, cur: np.ndarray) -> tuple[np.ndarray | None, bool]:
             g0, g1, warp, cv2.MOTION_AFFINE,
             (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 80, 1e-5),
         )
-        aligned = cv2.warpAffine(
-            cur, warp, (SIZE, SIZE),
-            flags=cv2.WARP_INVERSE_MAP | cv2.INTER_LINEAR,
-            borderMode=cv2.BORDER_REFLECT_101,
-        )
-        return aligned, True
+        return warp, True
     except cv2.error:
         return None, False
+
+
+def _warp_aligned(image: np.ndarray, warp: np.ndarray, interpolation: int) -> np.ndarray:
+    """Apply the same current-to-reference warp used by the existing scorer."""
+    return cv2.warpAffine(
+        image, warp, (SIZE, SIZE),
+        flags=cv2.WARP_INVERSE_MAP | interpolation,
+        borderMode=cv2.BORDER_REFLECT_101,
+    )
+
+
+def _align(ref: np.ndarray, cur: np.ndarray) -> tuple[np.ndarray | None, bool]:
+    warp, ok = _estimate_alignment(ref, cur)
+    if not ok or warp is None:
+        return None, False
+    return _warp_aligned(cur, warp, cv2.INTER_LINEAR), True
 
 
 def _regions(image: np.ndarray, box: tuple[int, int, int, int]) -> tuple[np.ndarray, np.ndarray]:

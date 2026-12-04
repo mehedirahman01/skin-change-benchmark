@@ -28,6 +28,8 @@ The threshold/score design is an explicit hypothesis informed by the benchmark's
 
 See [`RESEARCH_NOTE.md`](RESEARCH_NOTE.md) for the comparison table, threshold rationale, fresh-set result, and one inspected failure.
 
+The MUCT cheek-alignment diagnostic is run with `--mode muct-diagnostic` using the same MUCT and synthetic-report arguments. It reports pre/post cheek and ring IoU plus descriptive flag rates by overlap group without changing the existing scores, frozen thresholds, or abstentions.
+
 ## MUCT real-photograph transfer test
 
 The next exploratory milestone uses only the official MUCT camera-A photo and landmark archives. MUCT camera A is frontal; filename parsing pairs the same subject and glasses status across every unordered pair of available lighting IDs. The landmark loader uses `muct76-opencv.csv` to crop and normalize each face, then applies the same OpenCV ECC alignment and both score formulas to a shared representative inner-cheek region. Run it with the command in `RESEARCH_NOTE.md` after downloading the two requested archives into `data/muct_raw/`.

@@ -69,3 +69,37 @@ PYTHONPATH=src .venv/bin/python -m skin_change_benchmark.cli \
 ```
 
 Observed run: 276 subjects, 674 pairs, 672 scoreable pairs, and 2 abstentions. Frozen synthetic thresholds were 10.5432 for grayscale contrast and 0.06904 for RGB-relative contrast. Grayscale contrast flagged 124 pairs; RGB-relative contrast flagged 289. On the 672 shared scoreable pairs, the same counts apply. These are apparent changes under different capture conditions. They do not establish dark-mark tracking accuracy or detection of real skin changes over weeks. See `data/muct_eval/muct_report.json`, `muct_scores.parquet`, and `muct_checks.json`; the photos and landmarks remain local and ignored.
+
+## MUCT cheek-alignment diagnostic
+
+The diagnostic reproduces the baseline first, then exposes the exact ECC 2×3 transform already used for image alignment. Photo A remains the reference. The current photo's landmark cheek and ring masks are warped with `WARP_INVERSE_MAP | INTER_NEAREST`, matching the existing image warp direction; no transform estimation, score formula, threshold, or abstention rule changes.
+
+Run the diagnostic with:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m skin_change_benchmark.cli \
+  --mode muct-diagnostic \
+  --muct-root data/muct_raw \
+  --synthetic-report data/research_current/results/research_report.json \
+  --output data/muct_eval
+```
+
+The baseline reproduced exactly: 674 pairs, 672 scored, 124 grayscale flags, and 289 RGB-relative flags. There were 0 ECC alignment failures and 2 invalid cheek-mask pairs, which account for the 2 abstentions. The mask IoU diagnostic was available for all 672 scored pairs.
+
+| diagnostic quantity | cheek mask | nearby ring |
+|---|---:|---:|
+| mean IoU before alignment | 0.5468 | 0.6565 |
+| mean IoU after alignment | 0.5537 | 0.6620 |
+| mean change | +0.0069 | +0.0055 |
+| pairs with improved IoU | 306 / 672 | 325 / 672 |
+
+For a descriptive comparison, the 672 valid pairs were split at the median post-alignment cheek IoU of 0.5714. This is not a new rejection threshold. Lower-or-equal-overlap pairs numbered 339; higher-overlap pairs numbered 333.
+
+| post-alignment overlap group | grayscale flags | grayscale flag rate | RGB-relative flags | RGB-relative flag rate |
+|---|---:|---:|---:|---:|
+| lower/equal IoU, n=339 | 80 | 23.6% | 156 | 46.0% |
+| higher IoU, n=333 | 44 | 13.2% | 133 | 39.9% |
+
+Answer: yes, apparent-change flags occurred more often in the lower-overlap group for both methods. The association was stronger for grayscale contrast in relative terms, while RGB-relative contrast had higher flag rates in both groups. This does not show that poor alignment caused the flags: subjects contribute multiple pairs, lighting can affect both overlap and scores, and the split is descriptive only. By lighting pair, the diagnostic is in `data/muct_eval/muct_diagnostic_report.json`; all eight groups met the minimum size of five pairs.
+
+Aggregate outputs are `muct_diagnostic_scores.parquet`, `muct_diagnostic_report.json`, and `muct_diagnostic_checks.json`. Photos, landmarks, and generated artifacts remain local and ignored.
