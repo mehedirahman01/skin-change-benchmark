@@ -1,0 +1,1 @@
+"""Synthetic skin-change benchmark."""
