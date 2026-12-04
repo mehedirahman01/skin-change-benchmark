@@ -22,6 +22,16 @@ The known synthetic mark box is used to isolate the comparison problem. The base
 
 This benchmark measures controlled simulations only. It does not establish accuracy on real skin changes.
 
-## Future data
+## Future datasets
 
-DPR is a future source of synthetic relighting data: <https://zhhoper.github.io/version_0/dpr.html>. BecomingLit is a future test set for real lighting and camera viewpoints: <https://github.com/jonathsch/becominglit-dataset>. Ingestion of both is intentionally deferred to a later milestone.
+- **[DPR](https://zhhoper.github.io/version_0/dpr.html)** — Test whether
+  the comparison stays stable when the same portrait is synthetically
+  relit.
+- **[BecomingLit](https://github.com/jonathsch/becominglit-dataset)** —
+  Test how the comparison handles real captures under different lighting
+  and camera viewpoints, subject to dataset access.
+
+The current benchmark uses OpenCV ECC to align synthetic image pairs
+before comparing them. These datasets would help evaluate whether the
+comparison generalizes to portrait photos. Tracking actual skin changes
+over time would require a separate evaluation with longitudinal photos.
