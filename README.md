@@ -28,6 +28,12 @@ The threshold/score design is an explicit hypothesis informed by the benchmark's
 
 See [`RESEARCH_NOTE.md`](RESEARCH_NOTE.md) for the comparison table, threshold rationale, fresh-set result, and one inspected failure.
 
+## MUCT real-photograph transfer test
+
+The next exploratory milestone uses only the official MUCT camera-A photo and landmark archives. MUCT camera A is frontal; filename parsing pairs the same subject and glasses status across every unordered pair of available lighting IDs. The landmark loader uses `muct76-opencv.csv` to crop and normalize each face, then applies the same OpenCV ECC alignment and both score formulas to a shared representative inner-cheek region. Run it with the command in `RESEARCH_NOTE.md` after downloading the two requested archives into `data/muct_raw/`.
+
+MUCT has no dark-mark labels. A flagged pair means an apparent change under different capture conditions in this representative cheek region. This experiment cannot establish dark-mark tracking accuracy or real skin-change detection over weeks. Photos, landmarks, and generated outputs are local and ignored; only code, documentation, and aggregate results belong in the repository.
+
 This benchmark measures controlled simulations only. It does not establish accuracy on real skin changes.
 
 ## Future datasets

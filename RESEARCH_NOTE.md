@@ -41,3 +41,31 @@ By transform for the selected thresholds, original contrast versus lighting-awar
 ## Scope and next data
 
 The result is synthetic only: all images are controlled simulations, not real skin photographs, and it does not establish accuracy on real skin change. DPR is a future source of synthetic relighting data: <https://zhhoper.github.io/version_0/dpr.html>. BecomingLit is a future test on real lighting and camera viewpoints: <https://github.com/jonathsch/becominglit-dataset>. Ingestion of both remains deferred.
+
+## MUCT camera-A transfer experiment
+
+The MUCT source documentation says camera A is directly in front of the subject, each subject was photographed with two or three of ten lighting sets, and filenames encode subject, lighting, camera, sex, and glasses. It does not establish session timing, so this experiment makes no timing claim. The loader used only `muct-a-jpg-v1.tar.gz` and `muct-landmarks-v1.tar.gz`, inspected `muct76-opencv.csv`, and paired every unordered combination of distinct lighting IDs within each subject+glasses group. The official sources are the [MUCT repository](https://github.com/StephenMilborrow/muct) and [capture/filename documentation](https://milbo.org/muct/muct-details.html).
+
+For each photo, the 76 OpenCV landmarks define a 1.18× square face crop resized to 64×64. The shared representative cheek region is the polygon `(39, 41, 48, 59)` on the image-left inner cheek; its nearby reference ring is a 9×9 dilation clipped to the convex landmark face hull. This is a representative cheek-region test, not a dark-mark label. Landmark cropping standardizes scale, while existing OpenCV ECC estimates residual affine alignment; synthetic thresholds are therefore exploratory because the crop and real-photo texture differ from synthetic patches.
+
+Run the synthetic reproduction first so the frozen threshold file exists:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m skin_change_benchmark.cli \
+  --mode research \
+  --output data/research_current \
+  --fresh-output data/research_fresh \
+  --patches 30
+```
+
+Then run the MUCT command:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m skin_change_benchmark.cli \
+  --mode muct \
+  --muct-root data/muct_raw \
+  --synthetic-report data/research_current/results/research_report.json \
+  --output data/muct_eval
+```
+
+Observed run: 276 subjects, 674 pairs, 672 scoreable pairs, and 2 abstentions. Frozen synthetic thresholds were 10.5432 for grayscale contrast and 0.06904 for RGB-relative contrast. Grayscale contrast flagged 124 pairs; RGB-relative contrast flagged 289. On the 672 shared scoreable pairs, the same counts apply. These are apparent changes under different capture conditions. They do not establish dark-mark tracking accuracy or detection of real skin changes over weeks. See `data/muct_eval/muct_report.json`, `muct_scores.parquet`, and `muct_checks.json`; the photos and landmarks remain local and ignored.
